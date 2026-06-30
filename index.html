@@ -1,0 +1,525 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Twin - Your Home AI</title>
+<meta name="description" content="Twin is your bilingual AI companion. Always home, always about.">
+
+<!-- PWA setup -->
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#534AB7">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Twin">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #0E0D17;
+    color: #EDEBF7;
+    overflow: hidden;
+  }
+
+  #app-shell {
+    height: 100vh;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .twin-header {
+    background: #15131F;
+    border-bottom: 0.5px solid #2A2738;
+    padding: calc(14px + env(safe-area-inset-top)) 20px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .twin-avatar {
+    width: 42px; height: 42px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #534AB7, #1D9E75);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    flex-shrink: 0;
+  }
+  .twin-avatar-pulse {
+    position: absolute; width: 100%; height: 100%;
+    border-radius: 50%; border: 2px solid #534AB7;
+  }
+  .twin-avatar-pulse.active { animation: pulse 1.2s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);opacity:0.8} 50%{transform:scale(1.35);opacity:0} }
+  .twin-avatar-inner { font-size: 18px; font-weight: 600; color: white; z-index: 1; }
+
+  .twin-info { flex: 1; min-width: 0; }
+  .twin-name { font-size: 15px; font-weight: 600; color: #EDEBF7; }
+  .twin-status { font-size: 12px; color: #8B87A3; }
+  .twin-status.listening { color: #1D9E75; }
+  .twin-status.thinking { color: #9B93E8; }
+  .twin-status.connected { color: #1D9E75; }
+
+  .twin-badges { display: flex; gap: 6px; flex-shrink: 0; }
+  .badge { font-size: 10px; padding: 4px 9px; border-radius: 20px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .badge-google { background: #21304A; color: #7FB0E8; }
+  .badge-google.connected { background: #1B3320; color: #6FCB7F; }
+
+  .chat-area {
+    flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+    padding: 18px 16px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+
+  .msg { display: flex; gap: 9px; align-items: flex-end; max-width: 88%; }
+  .msg.twin { align-self: flex-start; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+
+  .msg-avatar {
+    width: 26px; height: 26px; border-radius: 50%;
+    background: linear-gradient(135deg, #534AB7, #1D9E75);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700; color: white; flex-shrink: 0;
+  }
+
+  .msg-bubble { padding: 10px 14px; border-radius: 16px; font-size: 14.5px; line-height: 1.5; }
+  .msg.twin .msg-bubble { background: #1E1B2C; border: 0.5px solid #2A2738; border-bottom-left-radius: 4px; color: #EDEBF7; }
+  .msg.user .msg-bubble { background: #534AB7; color: white; border-bottom-right-radius: 4px; }
+  .msg-lang { font-size: 10px; color: #6B6680; margin-top: 4px; }
+
+  .typing-indicator { display: flex; gap: 4px; padding: 12px 14px; background: #1E1B2C; border: 0.5px solid #2A2738; border-radius: 16px; border-bottom-left-radius: 4px; align-self: flex-start; width: fit-content; }
+  .typing-dot { width: 7px; height: 7px; border-radius: 50%; background: #6B6680; animation: typing 1.2s ease-in-out infinite; }
+  .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+  .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes typing { 0%,60%,100%{transform:translateY(0)} 30%{transform:translateY(-6px)} }
+
+  .gcard { background: #1E1B2C; border: 0.5px solid #2A2738; border-radius: 10px; padding: 10px 12px; align-self: flex-start; width: 100%; max-width: 380px; }
+  .gcard-item { display: flex; gap: 10px; padding: 7px 0; border-bottom: 0.5px solid #2A2738; }
+  .gcard-item:last-child { border-bottom: none; }
+  .gcard-icon { color: #7FB0E8; font-size: 16px; margin-top: 2px; flex-shrink: 0; }
+  .gcard-title { font-size: 13px; font-weight: 600; color: #EDEBF7; }
+  .gcard-sub { font-size: 11.5px; color: #8B87A3; margin-top: 2px; }
+
+  .yt-player-wrap { background: #1E1B2C; border: 0.5px solid #2A2738; border-radius: 12px; overflow: hidden; align-self: flex-start; width: 100%; max-width: 380px; }
+  .yt-player-wrap iframe { width: 100%; height: 200px; display: block; border: none; }
+  .yt-player-info { padding: 8px 12px; display: flex; align-items: center; justify-content: space-between; }
+  .yt-player-title { font-size: 12px; font-weight: 500; color: #EDEBF7; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .yt-close { background: none; border: none; cursor: pointer; color: #8B87A3; font-size: 16px; }
+
+  .input-area {
+    padding: 12px 14px calc(12px + env(safe-area-inset-bottom));
+    background: #15131F;
+    border-top: 0.5px solid #2A2738;
+    display: flex; flex-direction: column; gap: 9px;
+  }
+
+  .quick-actions { display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; }
+  .quick-actions::-webkit-scrollbar { display: none; }
+  .quick-btn {
+    font-size: 12px; padding: 6px 12px; border-radius: 20px;
+    background: #1E1B2C; border: 0.5px solid #2A2738; color: #B5B0CC;
+    white-space: nowrap; flex-shrink: 0;
+  }
+
+  .input-row { display: flex; gap: 8px; align-items: center; }
+  .text-input {
+    flex: 1; padding: 11px 15px; border-radius: 22px;
+    border: 0.5px solid #2A2738; background: #1E1B2C;
+    font-size: 15px; color: #EDEBF7; outline: none;
+  }
+  .text-input::placeholder { color: #6B6680; }
+  .text-input:focus { border-color: #534AB7; }
+
+  .mic-btn, .send-btn {
+    width: 42px; height: 42px; border-radius: 50%; border: none;
+    display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+  }
+  .mic-btn { background: #534AB7; }
+  .mic-btn.active { background: #D85A30; animation: mic-pulse 1s ease-in-out infinite; }
+  @keyframes mic-pulse { 0%,100%{box-shadow:0 0 0 0 rgba(216,90,48,0.4)} 50%{box-shadow:0 0 0 8px rgba(216,90,48,0)} }
+  .send-btn { background: #1D9E75; }
+
+  .install-banner {
+    position: fixed; bottom: 90px; left: 16px; right: 16px;
+    background: #1E1B2C; border: 0.5px solid #534AB7; border-radius: 14px;
+    padding: 14px; display: none; align-items: center; gap: 12px;
+    z-index: 100; box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+  }
+  .install-banner.show { display: flex; }
+  .install-banner-text { flex: 1; font-size: 13px; color: #EDEBF7; }
+  .install-banner-btn { background: #534AB7; color: white; border: none; padding: 8px 14px; border-radius: 8px; font-size: 12px; font-weight: 600; }
+  .install-banner-close { background: none; border: none; color: #6B6680; font-size: 18px; padding: 4px; }
+</style>
+</head>
+<body>
+
+<div id="app-shell">
+  <div class="twin-header">
+    <div class="twin-avatar">
+      <div class="twin-avatar-pulse" id="avatarPulse"></div>
+      <div class="twin-avatar-inner">T</div>
+    </div>
+    <div class="twin-info">
+      <div class="twin-name">Twin</div>
+      <div class="twin-status" id="statusText">Connecting...</div>
+    </div>
+    <div class="twin-badges">
+      <span class="badge badge-google" id="googleBadge" onclick="connectGoogle()">Connect Google</span>
+    </div>
+  </div>
+
+  <div class="chat-area" id="chatArea"></div>
+
+  <div class="input-area">
+    <div class="quick-actions">
+      <button class="quick-btn" onclick="sendQuick('Check my emails')">📧 Emails</button>
+      <button class="quick-btn" onclick="sendQuick('What is on my calendar today')">📅 Today</button>
+      <button class="quick-btn" onclick="sendQuick('Twin play some afrobeats')">🎵 Music</button>
+      <button class="quick-btn" onclick="sendQuick('How are you feeling Twin?')">💬 Vibe check</button>
+    </div>
+    <div class="input-row">
+      <input type="text" class="text-input" id="msgInput" placeholder="Say something, mate..."/>
+      <button class="mic-btn" id="micBtn" onclick="toggleMic()">🎤</button>
+      <button class="send-btn" onclick="sendMessage()">➤</button>
+    </div>
+  </div>
+</div>
+
+<div class="install-banner" id="installBanner">
+  <span class="install-banner-text">Install Twin on your home screen for quick access</span>
+  <button class="install-banner-btn" id="installBtn">Install</button>
+  <button class="install-banner-close" onclick="document.getElementById('installBanner').classList.remove('show')">✕</button>
+</div>
+
+<script src="https://accounts.google.com/gsi/client"></script>
+<script>
+// ====== CONFIG - fill these in before deploying ======
+const SUPABASE_URL = "https://ozdnrokstqtnhwtmhme.supabase.co";
+const SUPABASE_KEY = "PASTE_YOUR_SUPABASE_ANON_KEY_HERE"; // Supabase → Settings → API → anon public key
+const YT_KEY = "AIzaSyBTp-5bQUQO95hjzT8QyW08w1T6FkBQ0Ns";
+const GOOGLE_CLIENT_ID = "755457147632-7g6pe4rgknlflvnu9067tige57in7mtb.apps.googleusercontent.com";
+const BACKEND_URL = "https://twin-ai-backend-59yb.onrender.com";
+const GOOGLE_SCOPES = "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/calendar.readonly";
+// ========================================================
+
+const sb = (path, opts={}) => fetch(`${SUPABASE_URL}/rest/v1/${path}`, {
+  headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, 'Content-Type': 'application/json', Prefer: 'return=representation', ...opts.headers }, ...opts
+}).then(r => r.json());
+
+let userName = null, userId = null, conversationHistory = [], isListening = false, recognition = null;
+let googleAccessToken = null, googleTokenExpiry = 0;
+let deviceId = (() => { let id = localStorage.getItem('twin_device_id'); if (!id) { id = 'dev_' + Math.random().toString(36).slice(2); localStorage.setItem('twin_device_id', id); } return id; })();
+
+const chatArea = document.getElementById('chatArea');
+const msgInput = document.getElementById('msgInput');
+const statusText = document.getElementById('statusText');
+const avatarPulse = document.getElementById('avatarPulse');
+const micBtn = document.getElementById('micBtn');
+const googleBadge = document.getElementById('googleBadge');
+
+function setStatus(t, c) { statusText.textContent = t; statusText.className = 'twin-status' + (c ? ' ' + c : ''); }
+
+// ====== GOOGLE AUTH (with permanent refresh via backend) ======
+
+async function checkGoogleStatus() {
+  if (!userId) return;
+  try {
+    const res = await fetch(`${BACKEND_URL}/auth/google/status/${userId}`);
+    const data = await res.json();
+    if (data.connected) {
+      markGoogleConnected();
+      await refreshGoogleToken();
+    }
+  } catch(e) {}
+}
+
+function markGoogleConnected() {
+  googleBadge.classList.add('connected');
+  googleBadge.textContent = 'Google ✓';
+}
+
+async function refreshGoogleToken() {
+  if (!userId) return null;
+  try {
+    const res = await fetch(`${BACKEND_URL}/auth/google/refresh`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId })
+    });
+    const data = await res.json();
+    if (data.access_token) {
+      googleAccessToken = data.access_token;
+      googleTokenExpiry = Date.now() + (data.expires_in * 1000) - 60000;
+      return googleAccessToken;
+    }
+  } catch(e) {}
+  return null;
+}
+
+async function ensureGoogleToken() {
+  if (googleAccessToken && Date.now() < googleTokenExpiry) return googleAccessToken;
+  return await refreshGoogleToken();
+}
+
+function connectGoogle() {
+  if (!window.google || !window.google.accounts) return;
+  const client = google.accounts.oauth2.initCodeClient({
+    client_id: GOOGLE_CLIENT_ID,
+    scope: GOOGLE_SCOPES,
+    ux_mode: 'popup',
+    access_type: 'offline',
+    prompt: 'consent',
+    callback: async (resp) => {
+      if (resp.code) {
+        try {
+          const res = await fetch(`${BACKEND_URL}/auth/google/exchange`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ code: resp.code, userId })
+          });
+          const data = await res.json();
+          if (data.access_token) {
+            googleAccessToken = data.access_token;
+            googleTokenExpiry = Date.now() + (data.expires_in * 1000) - 60000;
+            markGoogleConnected();
+            addMessage('twin', "Brilliant, we're properly connected now! Sasa I'll stay linked to your Gmail and Calendar, no need to reconnect each time.", '🇬🇧 British English', false);
+          }
+        } catch(e) {
+          addMessage('twin', "Hmm, that didn't quite work, mate. Give it another go?", null, false);
+        }
+      }
+    }
+  });
+  client.requestCode();
+}
+
+async function fetchEmails() {
+  const token = await ensureGoogleToken();
+  if (!token) return null;
+  const res = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=5&q=is:unread', { headers: { Authorization: `Bearer ${token}` } });
+  const data = await res.json();
+  if (!data.messages) return [];
+  const details = await Promise.all(data.messages.slice(0,5).map(m =>
+    fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${m.id}?format=metadata&metadataHeaders=From&metadataHeaders=Subject`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json())
+  ));
+  return details.map(d => {
+    const headers = d.payload && d.payload.headers || [];
+    const from = (headers.find(h => h.name === 'From') || {}).value || 'Unknown';
+    const subject = (headers.find(h => h.name === 'Subject') || {}).value || '(no subject)';
+    return { from: from.split('<')[0].trim(), subject, snippet: d.snippet };
+  });
+}
+
+async function fetchCalendar() {
+  const token = await ensureGoogleToken();
+  if (!token) return null;
+  const now = new Date(); const end = new Date(now); end.setHours(23,59,59);
+  const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/primary/events?timeMin=${now.toISOString()}&timeMax=${end.toISOString()}&singleEvents=true&orderBy=startTime`, { headers: { Authorization: `Bearer ${token}` } });
+  const data = await res.json();
+  return (data.items || []).map(e => ({ title: e.summary || '(untitled)', time: e.start && (e.start.dateTime || e.start.date) }));
+}
+
+// ====== UI HELPERS ======
+
+function addEmailCard(emails) {
+  const wrap = document.createElement('div'); wrap.className = 'msg twin';
+  const items = emails.length ? emails.map(e => `<div class="gcard-item"><span class="gcard-icon">📧</span><div><div class="gcard-title">${e.from}</div><div class="gcard-sub">${e.subject}</div></div></div>`).join('') : '<div class="gcard-sub">No unread emails, you\'re all caught up!</div>';
+  wrap.innerHTML = `<div class="msg-avatar">T</div><div style="flex:1"><div class="gcard">${items}</div></div>`;
+  chatArea.appendChild(wrap); chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function addCalendarCard(events) {
+  const wrap = document.createElement('div'); wrap.className = 'msg twin';
+  const items = events.length ? events.map(e => `<div class="gcard-item"><span class="gcard-icon">📅</span><div><div class="gcard-title">${e.title}</div><div class="gcard-sub">${new Date(e.time).toLocaleString('en-GB', {hour:'2-digit',minute:'2-digit',day:'numeric',month:'short'})}</div></div></div>`).join('') : '<div class="gcard-sub">Nothing on today, proper free day mate!</div>';
+  wrap.innerHTML = `<div class="msg-avatar">T</div><div style="flex:1"><div class="gcard">${items}</div></div>`;
+  chatArea.appendChild(wrap); chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+function addMessage(role, text, lang, save=true) {
+  const div = document.createElement('div'); div.className = 'msg ' + role;
+  div.innerHTML = role === 'twin'
+    ? `<div class="msg-avatar">T</div><div><div class="msg-bubble">${text}</div>${lang ? `<div class="msg-lang">${lang}</div>` : ''}</div>`
+    : `<div><div class="msg-bubble">${text}</div></div>`;
+  chatArea.appendChild(div); chatArea.scrollTop = chatArea.scrollHeight;
+  if (save && userId) sb('twin_messages', { method: 'POST', body: JSON.stringify({ user_id: userId, role: role === 'twin' ? 'assistant' : 'user', content: text }) }).catch(()=>{});
+}
+
+function addYTPlayer(videoId, title) {
+  const wrap = document.createElement('div'); wrap.className = 'msg twin';
+  wrap.innerHTML = `<div class="msg-avatar">T</div><div style="flex:1;max-width:380px;"><div class="yt-player-wrap"><iframe src="https://www.youtube.com/embed/${videoId}?autoplay=1" allow="autoplay;encrypted-media" allowfullscreen></iframe><div class="yt-player-info"><span class="yt-player-title">${title}</span><button class="yt-close" onclick="this.closest('.msg').remove()">✕</button></div></div></div>`;
+  chatArea.appendChild(wrap); chatArea.scrollTop = chatArea.scrollHeight;
+}
+
+async function searchYouTube(query) {
+  const res = await fetch(`https://www.googleapis.com/youtube/v3/search?part=snippet&q=${encodeURIComponent(query)}&type=video&maxResults=1&key=${YT_KEY}`);
+  const data = await res.json();
+  return data.items || [];
+}
+
+function showTyping() {
+  const div = document.createElement('div'); div.id = 'typing';
+  div.innerHTML = `<div class="typing-indicator"><div class="typing-dot"></div><div class="typing-dot"></div><div class="typing-dot"></div></div>`;
+  chatArea.appendChild(div); chatArea.scrollTop = chatArea.scrollHeight;
+  avatarPulse.classList.add('active'); setStatus('Thinking...', 'thinking');
+}
+function hideTyping() { const t = document.getElementById('typing'); if (t) t.remove(); avatarPulse.classList.remove('active'); setStatus(userName ? `Hiya ${userName} · Online` : 'Online · Bilingual'); }
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text.replace(/<[^>]*>/g, '').replace(/[*_~]/g, ''));
+  const voices = window.speechSynthesis.getVoices();
+  const v = voices.find(v => v.lang === 'en-GB') || voices.find(v => v.lang.startsWith('en'));
+  if (v) utter.voice = v;
+  utter.lang = 'en-GB'; utter.rate = 0.92; utter.pitch = 1.02;
+  window.speechSynthesis.speak(utter);
+}
+
+async function loadMemory() {
+  if (!userId) return '';
+  try { const rows = await sb(`twin_memory?user_id=eq.${userId}&select=memory_key,memory_value`); return Array.isArray(rows) ? rows.map(r => `${r.memory_key}: ${r.memory_value}`).join('\n') : ''; } catch(e) { return ''; }
+}
+async function saveMemory(key, value) {
+  if (!userId) return;
+  try { await sb(`twin_memory?user_id=eq.${userId}&memory_key=eq.${key}`, { method: 'DELETE' }); await sb('twin_memory', { method: 'POST', body: JSON.stringify({ user_id: userId, memory_key: key, memory_value: value }) }); } catch(e) {}
+}
+
+function isEmailRequest(t) { return /check.*email|my email|inbox|any mail|gmail/i.test(t); }
+function isCalendarRequest(t) { return /calendar|my schedule|today's events|what.*on today|any meetings/i.test(t); }
+function isYTRequest(t) { return /play |nipigie |chuck on|put on|stick on|search youtube/i.test(t); }
+function extractYTQuery(t) { return t.replace(/twin[,]?\s*/i,'').replace(/play\s*/i,'').replace(/nipigie\s*/i,'').replace(/chuck on\s*/i,'').replace(/put on\s*/i,'').replace(/stick on\s*/i,'').trim() || t; }
+
+// ====== CLAUDE CALL ======
+// Goes through our own backend, which holds the Anthropic key secretly.
+// The frontend never sees or sends any API keys for this call.
+
+async function callTwin(userMsg, extraContext) {
+  const memory = await loadMemory();
+  const system = `You are Twin — warm bilingual British-Swahili AI home companion, like a Nairobi mate who went to British school. Use brilliant, mate, cheers, sorted, proper, blimey, chuffed, knackered, innit, ta. Never American slang.
+
+USER: ${userName || 'not yet known'}
+MEMORY:\n${memory || 'Fresh start.'}
+${extraContext ? `\nCONTEXT TO REFERENCE:\n${extraContext}` : ''}
+
+RESPONSE: 2-3 sentences, warm, real.`;
+  const messages = [...conversationHistory, { role: 'user', content: userMsg }];
+
+  const res = await fetch(`${BACKEND_URL}/twin/chat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ system, messages })
+  });
+  const data = await res.json();
+  if (data.error) throw new Error(data.error);
+  const reply = data.reply;
+
+  conversationHistory.push({ role: 'user', content: userMsg }); conversationHistory.push({ role: 'assistant', content: reply });
+  if (conversationHistory.length > 20) conversationHistory = conversationHistory.slice(-20);
+  const nameMatch = userMsg.match(/(?:my name is|i'm|i am|naitwa|ninajiita)\s+([a-zA-Z]+)/i);
+  if (nameMatch && !userName) { userName = nameMatch[1]; await createUser(userName); await saveMemory('name', userName); setStatus(`Hiya ${userName} · Online`, 'connected'); }
+  return reply;
+}
+
+function detectLang(text) {
+  const sw = ['sawa','asante','habari','nzuri','karibu','pole','rafiki','sasa'];
+  const c = sw.filter(w => text.toLowerCase().includes(w)).length;
+  return c >= 2 ? '🇬🇧🇰🇪 British · Kiswahili' : c === 1 ? '🌍 Bilingual' : '🇬🇧 British English';
+}
+
+async function sendMessage() {
+  const text = msgInput.value.trim();
+  if (!text) return;
+  addMessage('user', text, null, false);
+  msgInput.value = '';
+  showTyping();
+  try {
+    if (isEmailRequest(text)) {
+      if (!googleAccessToken && !(await ensureGoogleToken())) { hideTyping(); addMessage('twin', "Connect your Google account first, mate — tap the badge up top.", null, false); return; }
+      const emails = await fetchEmails();
+      const reply = await callTwin(text, `User has ${emails.length} unread emails: ${emails.map(e=>e.subject).join('; ')}`);
+      hideTyping(); addMessage('twin', reply, detectLang(reply)); speak(reply);
+      addEmailCard(emails);
+    } else if (isCalendarRequest(text)) {
+      if (!googleAccessToken && !(await ensureGoogleToken())) { hideTyping(); addMessage('twin', "Connect your Google account first, mate — tap the badge up top.", null, false); return; }
+      const events = await fetchCalendar();
+      const reply = await callTwin(text, `User has ${events.length} events today: ${events.map(e=>e.title).join('; ')}`);
+      hideTyping(); addMessage('twin', reply, detectLang(reply)); speak(reply);
+      addCalendarCard(events);
+    } else if (isYTRequest(text)) {
+      const query = extractYTQuery(text);
+      const [reply, results] = await Promise.all([callTwin(text), searchYouTube(query)]);
+      hideTyping(); addMessage('twin', reply, detectLang(reply)); speak(reply);
+      if (results.length) addYTPlayer(results[0].id.videoId, results[0].snippet.title);
+    } else {
+      const reply = await callTwin(text);
+      hideTyping(); addMessage('twin', reply, detectLang(reply)); speak(reply);
+    }
+  } catch(e) {
+    hideTyping();
+    addMessage('twin', "Blimey, something's gone a bit pear-shaped. Try again, mate!", null, false);
+  }
+}
+
+async function sendQuick(msg) { msgInput.value = msg; await sendMessage(); }
+
+function toggleMic() {
+  if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) { addMessage('twin', "Voice needs Chrome, mate.", null, false); return; }
+  if (isListening) { recognition && recognition.stop(); isListening = false; micBtn.classList.remove('active'); return; }
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  recognition = new SR(); recognition.continuous = false; recognition.interimResults = true; recognition.lang = 'en-GB';
+  recognition.onstart = () => { isListening = true; micBtn.classList.add('active'); setStatus('Listening...', 'listening'); avatarPulse.classList.add('active'); };
+  recognition.onresult = e => { msgInput.value = Array.from(e.results).map(r => r[0].transcript).join(''); if (e.results[e.results.length-1].isFinal) recognition.stop(); };
+  recognition.onend = () => { isListening = false; micBtn.classList.remove('active'); avatarPulse.classList.remove('active'); setStatus('Online · Bilingual'); if (msgInput.value.trim()) sendMessage(); };
+  recognition.onerror = () => { isListening = false; micBtn.classList.remove('active'); };
+  recognition.start();
+}
+
+async function createUser(name) {
+  try { const r = await sb('twin_users', { method: 'POST', body: JSON.stringify({ name, device_id: deviceId }) }); if (Array.isArray(r) && r.length) userId = r[0].id; } catch(e) {}
+}
+
+async function initTwin() {
+  setStatus('Connecting...', '');
+  try {
+    const existing = await sb(`twin_users?device_id=eq.${deviceId}&select=id,name`);
+    if (Array.isArray(existing) && existing.length > 0) {
+      userId = existing[0].id; userName = existing[0].name;
+      setStatus(`Hiya ${userName} · Online`, 'connected');
+      addMessage('twin', `Welcome back ${userName}! Always good to have you home.`, '🇬🇧 British English', false);
+      await checkGoogleStatus();
+    } else {
+      setStatus('Online · Bilingual');
+      addMessage('twin', "Oi, habari! I'm Twin — your home mate. I can chat, play music, and check your Gmail and Calendar once connected. What's your name then?", '🇬🇧 British English', false);
+    }
+  } catch(e) { setStatus('Online · Bilingual'); }
+}
+
+msgInput.addEventListener('keydown', e => { if (e.key === 'Enter') sendMessage(); });
+window.speechSynthesis && window.speechSynthesis.getVoices();
+initTwin();
+
+// ====== PWA INSTALL PROMPT ======
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  await deferredPrompt.userChoice;
+  deferredPrompt = null;
+  document.getElementById('installBanner').classList.remove('show');
+});
+
+// ====== SERVICE WORKER REGISTRATION ======
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
